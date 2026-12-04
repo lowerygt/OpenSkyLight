@@ -10,13 +10,38 @@ asarUnpack:
   - node_modules/ffmpeg-static/**
 publish:
   provider: github
-  owner: lowerygt
+  # This fork publishes its own releases; the in-app auto-updater and
+  # setup-linux.sh --appimage-repo both resolve artifacts from here.
+  owner: cyber-nexus-75
   repo: OpenSkyLight
   releaseType: release
 win:
   target:
     - nsis
     - portable
+linux:
+  target:
+    - target: AppImage
+      arch: x64
+    - target: deb
+      arch: x64
+  category: Office
+  executableName: openskylight
+  # icon: resources/icon.png is picked up automatically if present.
+  maintainer: Cyber Nexus <noreply@users.noreply.github.com>
+  synopsis: Family calendar display
+  description: Open-source standalone family calendar display.
+deb:
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
