@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react'
 import { DateTime } from 'luxon'
 import type { EditScope, EventPatch, OccurrenceDto, RecurrenceInput } from '@shared/types'
 import { describeRecurrence } from '@shared/recurrence/build'
+import { PRESS_EVENT_MINUTES } from '@shared/calendarLayout'
 import { useCalendars, useEventDetail, useEventMutations, usePeople, useSettings } from '../../api/hooks'
 import { useUi, ZONE, type EditorState } from '../../stores/uiStore'
 import { BigButton, Dialog, FieldLabel, Sheet, Toggle } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
 import { DateField, TimeField } from '../../components/DateTimePickers'
-import { initials, textOn } from '../../lib/format'
+import { textOn } from '../../lib/format'
+import { PersonAvatar } from '../../components/PersonAvatar'
 import { useWeekStartsOn } from './useCalendarData'
 
 const WEEKDAY_SHORT = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -59,7 +61,7 @@ export function EventEditor() {
   const editor = useUi((s) => s.editor)
   const closeEditor = useUi((s) => s.closeEditor)
   if (editor.mode === 'closed') return null
-  const key = editor.mode === 'create' ? `create-${editor.date}` : `edit-${editor.occurrence.key}`
+  const key = editor.mode === 'create' ? `create-${editor.date}-${editor.startMin ?? ''}` : `edit-${editor.occurrence.key}`
   return <EditorSheet key={key} editor={editor} onClose={closeEditor} />
 }
 
@@ -85,8 +87,8 @@ function EditorSheet({ editor, onClose }: { editor: Exclude<EditorState, { mode:
         allDay: false,
         date: editor.date,
         endDate: editor.date,
-        startMin: 9 * 60,
-        endMin: 10 * 60,
+        startMin: editor.startMin ?? 9 * 60,
+        endMin: (editor.startMin ?? 9 * 60) + PRESS_EVENT_MINUTES,
         location: '',
         recurrence: null
       }
@@ -229,12 +231,11 @@ function EditorSheet({ editor, onClose }: { editor: Exclude<EditorState, { mode:
                     }`}
                     style={on ? { backgroundColor: p.color, color: textOn(p.color) } : undefined}
                   >
-                    <span
-                      className="flex h-9 w-9 items-center justify-center rounded-full text-sm font-extrabold"
-                      style={{ backgroundColor: on ? 'rgba(255,255,255,0.3)' : p.color, color: on ? 'inherit' : textOn(p.color) }}
-                    >
-                      {initials(p.name)}
-                    </span>
+                    <PersonAvatar
+                      person={p}
+                      className="h-9 w-9 text-sm"
+                      fill={on ? { backgroundColor: 'rgba(255,255,255,0.3)', color: 'inherit' } : undefined}
+                    />
                     {p.name}
                   </button>
                 )

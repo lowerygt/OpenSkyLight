@@ -1,14 +1,17 @@
 import { z } from 'zod'
+import { AVATAR_FILE_RE } from '../avatar'
 
 const isoInstant = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'invalid ISO datetime')
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'invalid ISO date')
 const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'invalid color')
 const id = z.string().min(1)
+const avatarFile = z.string().regex(AVATAR_FILE_RE, 'invalid picture')
 
 export const personCreateSchema = z.object({
   name: z.string().trim().min(1).max(60),
   color: hexColor,
-  role: z.enum(['parent', 'child'])
+  role: z.enum(['parent', 'child']),
+  avatar: avatarFile.nullable().optional()
 })
 
 export const personUpdateSchema = z.object({
@@ -16,7 +19,8 @@ export const personUpdateSchema = z.object({
   name: z.string().trim().min(1).max(60).optional(),
   color: hexColor.optional(),
   role: z.enum(['parent', 'child']).optional(),
-  sortOrder: z.number().int().optional()
+  sortOrder: z.number().int().optional(),
+  avatar: avatarFile.nullable().optional()
 })
 
 export const calendarCreateSchema = z.object({
@@ -219,6 +223,10 @@ export const rewardUpdateSchema = z.object({
 
 export const redeemSchema = z.object({ rewardId: id, personId: id })
 export const grantSchema = z.object({ redemptionId: id })
+export const starsAdjustSchema = z.object({
+  personId: id,
+  delta: z.number().int().min(-99).max(99).refine((d) => d !== 0, 'delta must not be 0')
+})
 
 export const listCreateSchema = z.object({
   name: z.string().trim().min(1).max(80),

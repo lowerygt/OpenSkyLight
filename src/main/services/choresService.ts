@@ -1,13 +1,13 @@
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { DateTime } from 'luxon'
 import type { AppDb } from '../db/client'
-import { choreCompletions, chores, starLedger } from '../db/schema'
+import { choreCompletions, chores, people, starLedger } from '../db/schema'
 import { uuidv7 } from '@shared/uuid'
 import { isoUtc } from '@shared/dates'
 import { buildRRuleString, parseRRuleString } from '@shared/recurrence/build'
 import { expandOccurrences } from '@shared/recurrence/expand'
 import type { ChoreCreateInput, ChoreDto, ChoreUpdateInput, DayChoreDto, StarBalanceDto } from '@shared/types'
-import { notFound } from './errors'
+import { invalid, notFound } from './errors'
 
 type ChoreRow = typeof chores.$inferSelect
 
@@ -153,6 +153,33 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
     return [...totals.entries()].map(([personId, balance]) => ({ personId, balance }))
   }
 
+  /**
+   * A parent's manual award (delta > 0) or removal (delta < 0), outside any
+   * chore (ledger reason 'manual_adjust'). Never takes a balance below zero.
+   */
+  function adjustStars(personId: string, delta: number): { balance: number } {
+    const [person] = db
+      .select({ id: people.id })
+      .from(people)
+      .where(and(eq(people.id, personId), isNull(people.deletedAt)))
+      .all()
+    if (!person) throw notFound('Person')
+    if (delta === 0) throw invalid('Nothing to change')
+    const balance = balanceOf(personId)
+    if (balance + delta < 0) throw invalid(`Only ${balance} star${balance === 1 ? '' : 's'} to remove`)
+    db.insert(starLedger)
+      .values({
+        id: uuidv7(),
+        personId,
+        delta,
+        reason: 'manual_adjust',
+        refId: null,
+        createdAt: isoUtc(DateTime.utc())
+      })
+      .run()
+    return { balance: balanceOf(personId) }
+  }
+
   function complete(choreId: string, date: string): { balance: number } {
     const [chore] = db.select().from(chores).where(and(eq(chores.id, choreId), isNull(chores.deletedAt))).all()
     if (!chore || !chore.personId) throw notFound('Chore')
@@ -209,7 +236,7 @@ export function createChoresService(db: AppDb, deviceTz: () => string) {
     return { balance: balanceOf(chore.personId) }
   }
 
-  return { list, create, update, remove, getDay, complete, uncomplete, balances, balanceOf }
+  return { list, create, update, remove, getDay, complete, uncomplete, balances, balanceOf, adjustStars }
 }
 
 export type ChoresService = ReturnType<typeof createChoresService>

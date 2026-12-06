@@ -4,6 +4,8 @@ import { DateTime } from 'luxon'
 import { openDatabase } from './db/client'
 import { createSettingsService } from './services/settingsService'
 import { createPeopleService } from './services/peopleService'
+import { createAvatarFiles } from './services/avatarFiles'
+import { registerAvatarProtocol } from './avatars'
 import { createCalendarService } from './services/calendarService'
 import { createEventService } from './services/eventService'
 import {
@@ -56,6 +58,10 @@ if (!gotLock) {
     const deviceTz = (): string => DateTime.local().zoneName ?? 'UTC'
 
     const settings = createSettingsService(db)
+    const avatars = createAvatarFiles(join(app.getPath('userData'), 'avatars'))
+    registerAvatarProtocol(avatars)
+    const peopleService = createPeopleService(db, avatars)
+    peopleService.sweepAvatars()
     const kiosk = createKiosk({ settings, broadcast })
     const updater = createUpdater({ broadcast })
     const cameraService = createCameraService(settings)
@@ -92,7 +98,8 @@ if (!gotLock) {
 
     const services: Services = {
       settings,
-      people: createPeopleService(db),
+      people: peopleService,
+      avatars,
       calendars: createCalendarService(db),
       events: createEventService(db),
       googleAuth,

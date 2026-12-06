@@ -7,6 +7,8 @@ import * as s from '@shared/ipc/schemas'
 import { AppError } from '../services/errors'
 import type { SettingsService } from '../services/settingsService'
 import type { PeopleService } from '../services/peopleService'
+import type { AvatarFiles } from '../services/avatarFiles'
+import { pickAvatar } from '../avatars'
 import type { CalendarService } from '../services/calendarService'
 import type { EventService } from '../services/eventService'
 import type { GoogleAuth } from '../sync/googleAuth'
@@ -30,6 +32,7 @@ import type { CompanionServer } from '../companion/companionServer'
 export interface Services {
   settings: SettingsService
   people: PeopleService
+  avatars: AvatarFiles
   calendars: CalendarService
   events: EventService
   googleAuth: GoogleAuth
@@ -68,6 +71,7 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'people:create',
   'people:update',
   'people:delete',
+  'people:pickAvatar',
   'chores:create',
   'chores:update',
   'chores:delete',
@@ -75,6 +79,7 @@ const PARENT_GATED: Set<IpcChannel> = new Set([
   'rewards:update',
   'rewards:delete',
   'rewards:grant',
+  'stars:adjust',
   'screensaver:pickFolder',
   'camera:add',
   'camera:remove',
@@ -111,7 +116,8 @@ const MUTATION_DOMAINS: Partial<Record<IpcChannel, MutationDomain>> = {
   'chores:update': 'chores',
   'chores:delete': 'chores',
   'chores:complete': 'chores',
-  'chores:uncomplete': 'chores'
+  'chores:uncomplete': 'chores',
+  'stars:adjust': 'chores'
 }
 
 export function broadcast(channel: string, payload: unknown): void {
@@ -200,6 +206,7 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('people:create', s.personCreateSchema, (req) => services.people.create(req))
   handle('people:update', s.personUpdateSchema, (req) => services.people.update(req))
   handle('people:delete', s.idSchema, (req) => services.people.remove(req.id))
+  handle('people:pickAvatar', null, () => pickAvatar(services.avatars))
 
   handle('calendars:list', null, () => services.calendars.list())
   handle('calendars:create', s.calendarCreateSchema, (req) => services.calendars.create(req))
@@ -259,6 +266,7 @@ export function buildChannelTable(services: Services): ChannelTable {
   handle('chores:uncomplete', s.choreCheckSchema, (req) => services.chores.uncomplete(req.choreId, req.date))
 
   handle('stars:balances', null, () => services.chores.balances())
+  handle('stars:adjust', s.starsAdjustSchema, (req) => services.chores.adjustStars(req.personId, req.delta))
 
   handle('rewards:list', null, () => services.rewards.list())
   handle('rewards:create', s.rewardCreateSchema, (req) => services.rewards.create(req))
