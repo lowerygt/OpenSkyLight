@@ -122,7 +122,7 @@ export function DateField({
 
 function minutesLabel(minutes: number, timeFormat: '12h' | '24h'): string {
   const d = DateTime.fromObject({ hour: Math.floor(minutes / 60), minute: minutes % 60 })
-  return timeFormat === '24h' ? d.toFormat('HH:mm') : d.toFormat('h:mm a').toLowerCase()
+  return timeFormat === '24h' ? d.toFormat('HH:mm') : d.toFormat('h:mma').toLowerCase()
 }
 
 export function TimeField({

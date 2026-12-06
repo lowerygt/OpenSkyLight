@@ -76,7 +76,7 @@ function SleepOverlay({ onWake }: { onWake: () => void }) {
       }}
     >
       <div className="absolute right-8 bottom-6 text-xl font-semibold text-white/15 select-none">
-        {now.toFormat('h:mm a').toLowerCase()}
+        {now.toFormat('h:mma').toLowerCase()}
       </div>
     </div>
   )

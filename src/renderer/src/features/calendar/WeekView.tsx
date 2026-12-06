@@ -77,8 +77,12 @@ export function WeekView() {
       )}
 
       <TimeGrid
-        days={keys}
-        byDay={byDay}
+        columns={keys.map((key) => ({
+          key,
+          date: key,
+          occurrences: byDay.get(key) ?? [],
+          label: `Add an event on ${DateTime.fromISO(key, { zone: ZONE }).toFormat('cccc, LLLL d')}`
+        }))}
         peopleById={peopleById}
         calendarsById={calendarsById}
         timeFormat={timeFormat}

@@ -6,7 +6,14 @@ export const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 
 export type EditorState =
   | { mode: 'closed' }
-  | { mode: 'create'; date: string; /** minutes from midnight; default 9:00 */ startMin?: number }
+  | {
+      mode: 'create'
+      date: string
+      /** minutes from midnight; default 9:00 */
+      startMin?: number
+      /** people the new event starts out assigned to */
+      personIds?: string[]
+    }
   | { mode: 'edit'; occurrence: OccurrenceDto }
 
 interface UiState {
@@ -22,7 +29,7 @@ interface UiState {
   goToday(): void
   step(direction: 1 | -1): void
   togglePerson(id: string): void
-  openCreate(date?: string, startMin?: number): void
+  openCreate(date?: string, startMin?: number, personIds?: string[]): void
   openEdit(occurrence: OccurrenceDto): void
   closeEditor(): void
   setSettingsOpen(open: boolean): void
@@ -58,7 +65,8 @@ export const useUi = create<UiState>((set, get) => ({
         ? s.hiddenPeople.filter((p) => p !== id)
         : [...s.hiddenPeople, id]
     })),
-  openCreate: (date, startMin) => set({ editor: { mode: 'create', date: date ?? get().focusedDate, startMin } }),
+  openCreate: (date, startMin, personIds) =>
+    set({ editor: { mode: 'create', date: date ?? get().focusedDate, startMin, personIds } }),
   openEdit: (occurrence) => set({ editor: { mode: 'edit', occurrence } }),
   closeEditor: () => set({ editor: { mode: 'closed' } }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen })

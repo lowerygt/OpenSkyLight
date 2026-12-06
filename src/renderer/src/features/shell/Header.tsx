@@ -65,7 +65,7 @@ export function Header() {
           ) : (
             <>
               {now.toFormat('h:mm')}
-              <span className="ml-1 text-lg font-bold text-ink-soft min-[1500px]:ml-1.5 min-[1500px]:text-2xl">
+              <span className="text-lg font-bold text-ink-soft min-[1500px]:text-2xl">
                 {now.toFormat('a').toLowerCase()}
               </span>
             </>

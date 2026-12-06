@@ -1,5 +1,5 @@
 import type { OccurrenceDto, PersonDto } from '@shared/types'
-import { formatTime, textOn } from '../../lib/format'
+import { formatTime } from '../../lib/format'
 import { MapPinIcon, RepeatIcon } from '../../components/icons'
 
 export function PersonDots({ personIds, peopleById }: { personIds: string[]; peopleById: Map<string, PersonDto> }) {
@@ -36,21 +36,6 @@ export function EventCard({
   onTap: () => void
   size?: 'md' | 'lg'
 }) {
-  if (occ.allDay) {
-    return (
-      <button
-        type="button"
-        onClick={onTap}
-        className={`pressable flex w-full items-center gap-2 rounded-xl px-3 text-left font-bold shadow-card ${
-          size === 'lg' ? 'min-h-14 text-lg' : 'min-h-11 text-[15px]'
-        }`}
-        style={{ backgroundColor: color, color: textOn(color) }}
-      >
-        <span className="truncate">{occ.title}</span>
-        {occ.isRecurring && <RepeatIcon size={14} className="shrink-0 opacity-70" />}
-      </button>
-    )
-  }
   return (
     <button
       type="button"
@@ -62,7 +47,7 @@ export function EventCard({
     >
       <div className="flex items-center gap-1.5">
         <span className={`font-extrabold ${size === 'lg' ? 'text-base' : 'text-[13px]'}`} style={{ color }}>
-          {formatTime(occ.start, timeFormat)}
+          {occ.allDay ? 'All day' : formatTime(occ.start, timeFormat)}
         </span>
         {occ.isRecurring && <RepeatIcon size={13} className="shrink-0 text-ink-faint" />}
         <PersonDots personIds={occ.personIds} peopleById={peopleById} />

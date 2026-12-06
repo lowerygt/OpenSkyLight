@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DateTime } from 'luxon'
-import { inAllDayBand, isMultiDay, layoutDayColumns, layoutRow, occurrenceDays, pressStartMinutes } from '../../src/shared/calendarLayout'
+import { inAllDayBand, isMultiDay, layoutDayColumns, layoutRow, occurrenceDays, pressStartMinutes, splitByPerson, UNASSIGNED_COLUMN, initialScrollHour } from '../../src/shared/calendarLayout'
 
 const Z = 'America/Chicago'
 const at = (iso: string): string => DateTime.fromISO(iso, { zone: Z }).toUTC().toISO()!
@@ -119,5 +119,36 @@ describe('pressStartMinutes', () => {
   it('stays inside the day', () => {
     expect(pressStartMinutes(-5, HOUR)).toBe(0)
     expect(pressStartMinutes(23 * HOUR + 50, HOUR)).toBe(23 * 60) // an hour-long event still ends by midnight
+  })
+})
+
+describe('splitByPerson', () => {
+  const e = (title: string, personIds: string[]) => ({ title, personIds })
+  it('puts a shared event in every shown person’s column, in order', () => {
+    const cols = splitByPerson([e('dentist', ['a']), e('movie', ['a', 'b']), e('swim', ['b'])], ['a', 'b'])
+    expect(cols.get('a')!.map((x) => x.title)).toEqual(['dentist', 'movie'])
+    expect(cols.get('b')!.map((x) => x.title)).toEqual(['movie', 'swim'])
+    expect(cols.has(UNASSIGNED_COLUMN)).toBe(false)
+  })
+  it('keeps an empty column for a shown person with no events', () => {
+    expect(splitByPerson([e('x', ['a'])], ['a', 'b']).get('b')).toEqual([])
+  })
+  it('sends events with no shown person to the unassigned column', () => {
+    const cols = splitByPerson([e('nobody', []), e('hidden only', ['c']), e('mixed', ['a', 'c'])], ['a'])
+    expect(cols.get(UNASSIGNED_COLUMN)!.map((x) => x.title)).toEqual(['nobody', 'hidden only'])
+    expect(cols.get('a')!.map((x) => x.title)).toEqual(['mixed'])
+  })
+})
+
+describe('initialScrollHour', () => {
+  it('opens on the default hour when the view does not show today', () => {
+    expect(initialScrollHour(null, 6)).toBe(6)
+  })
+  it('opens an hour before the current hour when it does', () => {
+    expect(initialScrollHour(18 * 60 + 47, 6)).toBe(17)
+    expect(initialScrollHour(7 * 60, 6)).toBe(6)
+  })
+  it('never goes above midnight', () => {
+    expect(initialScrollHour(25, 6)).toBe(0)
   })
 })

@@ -83,7 +83,7 @@ function EditorSheet({ editor, onClose }: { editor: Exclude<EditorState, { mode:
       return {
         title: '',
         calendarId: writableCalendars[0].id,
-        personIds: [],
+        personIds: editor.personIds ?? [],
         allDay: false,
         date: editor.date,
         endDate: editor.date,

@@ -1248,7 +1248,7 @@ function GeneralTab() {
           <p className="mt-2 text-sm font-semibold text-ink-faint">
             {settings.weather
               ? `Sun times computed for ${settings.weather.label}.`
-              : 'No location set — using 7:00 pm to 7:00 am. Pick a weather location below for real sun times.'}
+              : 'No location set — using 7:00pm to 7:00am. Pick a weather location below for real sun times.'}
           </p>
         )}
       </div>

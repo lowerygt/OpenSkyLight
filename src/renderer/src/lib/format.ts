@@ -8,7 +8,7 @@ export function local(iso: string): DateTime {
 export function formatTime(iso: string, timeFormat: '12h' | '24h'): string {
   const d = local(iso)
   if (timeFormat === '24h') return d.toFormat('HH:mm')
-  return d.minute === 0 ? d.toFormat('h a').toLowerCase() : d.toFormat('h:mm a').toLowerCase()
+  return d.minute === 0 ? d.toFormat('ha').toLowerCase() : d.toFormat('h:mma').toLowerCase()
 }
 
 export function formatTimeRange(startIso: string, endIso: string, timeFormat: '12h' | '24h'): string {

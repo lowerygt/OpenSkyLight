@@ -176,3 +176,39 @@ export function layoutDayColumns<T extends Pick<OccurrenceDto, 'start' | 'end'>>
   closeGroup()
   return out
 }
+
+/** Agenda column key for events that belong to none of the people shown. */
+export const UNASSIGNED_COLUMN = ''
+
+/**
+ * Splits one day's events into Agenda columns, one per shown person (in the
+ * order given). An event for several people appears in each of their columns;
+ * one that matches no shown person goes under UNASSIGNED_COLUMN. Event order
+ * within a column is kept.
+ */
+export function splitByPerson<T extends Pick<OccurrenceDto, 'personIds'>>(
+  occs: T[],
+  personIds: string[]
+): Map<string, T[]> {
+  const columns = new Map<string, T[]>(personIds.map((id) => [id, []]))
+  for (const occ of occs) {
+    const mine = occ.personIds.filter((id) => columns.has(id))
+    if (mine.length === 0) {
+      const rest = columns.get(UNASSIGNED_COLUMN) ?? []
+      rest.push(occ)
+      columns.set(UNASSIGNED_COLUMN, rest)
+    }
+    for (const id of mine) columns.get(id)!.push(occ)
+  }
+  return columns
+}
+
+/**
+ * The hour a day or week time grid opens scrolled to: an hour before the
+ * current one when the view shows today (so the "now" line sits near the top
+ * with a little context above it), otherwise `defaultHour`.
+ */
+export function initialScrollHour(nowMinutes: number | null, defaultHour: number): number {
+  if (nowMinutes === null) return defaultHour
+  return Math.max(0, Math.floor(nowMinutes / 60) - 1)
+}

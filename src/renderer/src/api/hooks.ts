@@ -61,16 +61,14 @@ function useInvalidatingMutation<TInput, TOutput>(
   })
 }
 
+// the editor reads location and recurrence from ['event', id], so an edit must
+// refresh those details too, not just the occurrence lists
+const EVENT_KEYS = [['occurrences'], ['event']]
+
 export function useEventMutations() {
-  const create = useInvalidatingMutation((input: EventCreateInput) => ipcInvoke('events:create', input), [
-    ['occurrences']
-  ])
-  const update = useInvalidatingMutation((input: EventUpdateInput) => ipcInvoke('events:update', input), [
-    ['occurrences']
-  ])
-  const remove = useInvalidatingMutation((input: EventDeleteInput) => ipcInvoke('events:delete', input), [
-    ['occurrences']
-  ])
+  const create = useInvalidatingMutation((input: EventCreateInput) => ipcInvoke('events:create', input), EVENT_KEYS)
+  const update = useInvalidatingMutation((input: EventUpdateInput) => ipcInvoke('events:update', input), EVENT_KEYS)
+  const remove = useInvalidatingMutation((input: EventDeleteInput) => ipcInvoke('events:delete', input), EVENT_KEYS)
   return { create, update, remove }
 }
 
@@ -336,7 +334,7 @@ export function usePushInvalidation(): void {
   useEffect(() => {
     const offData = window.osl.on('push:dataChanged', (data) => {
       const domain = (data as { domain?: string })?.domain
-      if (domain === 'events') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
+      if (domain === 'events') for (const key of EVENT_KEYS) void queryClient.invalidateQueries({ queryKey: key })
       else if (domain) void queryClient.invalidateQueries({ queryKey: [domain] })
       if (domain === 'calendars') void queryClient.invalidateQueries({ queryKey: ['occurrences'] })
       if (domain === 'chores') {

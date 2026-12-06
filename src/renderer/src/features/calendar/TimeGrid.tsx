@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DateTime } from 'luxon'
-import { inAllDayBand, layoutDayColumns, pressStartMinutes } from '@shared/calendarLayout'
+import { inAllDayBand, initialScrollHour, layoutDayColumns, pressStartMinutes } from '@shared/calendarLayout'
 import type { CalendarDto, OccurrenceDto, PersonDto } from '@shared/types'
 import { ZONE } from '../../stores/uiStore'
 import { occurrenceColors, stripedFill } from '../../lib/colors'
@@ -52,15 +52,32 @@ function useNowMinutes(): number {
   return minutes
 }
 
+/** One column of the time grid: a day (week view) or a person on one day (day view). */
+export interface TimeGridColumn {
+  key: string
+  /** ISO date the column shows */
+  date: string
+  /** the column's events (all-day ones are skipped here; the view draws them above) */
+  occurrences: OccurrenceDto[]
+  /** for the "add an event" press target */
+  label: string
+  /** a new event started from this column is assigned to these people */
+  personIds?: string[]
+  /**
+   * Plain cards with a stripe of this color, for when the column already says
+   * whose events these are. Without it events are filled in their people's colors.
+   */
+  accent?: (occ: OccurrenceDto) => string
+}
+
 /**
- * A scrolling 24-hour grid with an hour axis and one column per day. Each
+ * A scrolling 24-hour grid with an hour axis and the given columns. Each
  * timed event is placed at its start and is as tall as it lasts; events that
- * overlap within a day sit side by side. Events that belong in the all-day band
- * (see inAllDayBand) are left to the view to draw above the grid.
+ * overlap within a column sit side by side. Events that belong in the all-day
+ * band (see inAllDayBand) are left to the view to draw above the grid.
  */
 export function TimeGrid({
-  days,
-  byDay,
+  columns,
   peopleById,
   calendarsById,
   timeFormat,
@@ -68,14 +85,12 @@ export function TimeGrid({
   onEdit,
   compact = false
 }: {
-  /** ISO dates, one column each */
-  days: string[]
-  byDay: Map<string, OccurrenceDto[]>
+  columns: TimeGridColumn[]
   peopleById: Map<string, PersonDto>
   calendarsById: Map<string, CalendarDto>
   timeFormat: '12h' | '24h'
   /** startMin: where on the time scale the press landed (absent when opened from the keyboard) */
-  onCreate: (date: string, startMin?: number) => void
+  onCreate: (date: string, startMin?: number, personIds?: string[]) => void
   onEdit: (occ: OccurrenceDto) => void
   /** narrow columns (week view): smaller event text */
   compact?: boolean
@@ -84,17 +99,22 @@ export function TimeGrid({
   const hourPx = useHourHeight(scroller)
   const nowMinutes = useNowMinutes()
 
-  // open each day/week scrolled to the start of the default window (not on every resize)
-  const viewKey = `${days[0]}+${days.length}`
+  const dayCount = new Set(columns.map((c) => c.date)).size
+  // open each day/week scrolled to the current time when it shows today, else to the
+  // start of the default window (not on every resize, nor when a person's column
+  // comes or goes); the browser keeps the scroll within the grid
+  const viewKey = `${columns[0]?.date}+${dayCount}`
+  const showsToday = columns.some((c) => isToday(c.date))
   const scrolledFor = useRef<string | null>(null)
   useLayoutEffect(() => {
     if (!hourPx || !scroller.current || scrolledFor.current === viewKey) return
-    scroller.current.scrollTop = VIEW_START_HOUR * hourPx - LABEL_ROOM_PX
+    const hour = initialScrollHour(showsToday ? nowMinutes : null, VIEW_START_HOUR)
+    scroller.current.scrollTop = hour * hourPx - LABEL_ROOM_PX
     scrolledFor.current = viewKey
-  }, [hourPx, viewKey])
+  }, [hourPx, viewKey, showsToday, nowMinutes])
 
   const hourLabel = (h: number): string =>
-    DateTime.fromObject({ hour: h }).toFormat(timeFormat === '12h' ? 'h a' : 'HH:mm').toLowerCase()
+    DateTime.fromObject({ hour: h }).toFormat(timeFormat === '12h' ? 'ha' : 'HH:mm').toLowerCase()
   const roomyAt = compact ? 44 : 52
 
   return (
@@ -118,30 +138,30 @@ export function TimeGrid({
 
         <div
           className="absolute inset-y-0 right-0 left-16 grid"
-          style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
+          style={{ gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(0, 1fr))` }}
         >
-          {days.map((date, i) => {
+          {columns.map(({ key, date, occurrences, label, accent, personIds }, i) => {
             const today = isToday(date)
             const timed = layoutDayColumns(
               date,
-              (byDay.get(date) ?? []).filter((o) => !inAllDayBand(o)),
+              occurrences.filter((o) => !inAllDayBand(o)),
               ZONE
             )
             return (
               <div
-                key={date}
+                key={key}
                 data-day-column={date}
-                className={`relative ${i > 0 ? 'border-l border-line/70' : ''} ${today && days.length > 1 ? 'bg-sun-soft/40' : ''}`}
+                className={`relative ${i > 0 ? 'border-l border-line/70' : ''} ${today && dayCount > 1 ? 'bg-sun-soft/40' : ''}`}
               >
                 {/* empty time: press to add an event on this day, starting where the press landed */}
                 <button
                   type="button"
-                  aria-label={`Add an event on ${DateTime.fromISO(date, { zone: ZONE }).toFormat('cccc, LLLL d')}`}
+                  aria-label={label}
                   onClick={(e) => {
                     // a keyboard "click" has no position (detail 0): fall back to the default time
-                    if (e.detail === 0) return onCreate(date)
+                    if (e.detail === 0) return onCreate(date, undefined, personIds)
                     const top = e.currentTarget.getBoundingClientRect().top
-                    onCreate(date, pressStartMinutes(e.clientY - top, hourPx))
+                    onCreate(date, pressStartMinutes(e.clientY - top, hourPx), personIds)
                   }}
                   className="absolute inset-0"
                 />
@@ -151,22 +171,26 @@ export function TimeGrid({
                   {timed.map(({ item: occ, startMin, endMin, col, cols }) => {
                     const height = Math.max(MIN_EVENT_PX, ((endMin - startMin) / 60) * hourPx - 2)
                     const roomy = height >= roomyAt
+                    // the location gets its own line when there is room for one, else it follows the time
+                    const locationLine = roomy && !!occ.location && height >= roomyAt + 20
                     return (
                       <button
                         key={occ.key}
                         type="button"
                         data-day-event
-                        title={occ.title}
+                        title={occ.location ? `${occ.title} — ${occ.location}` : occ.title}
                         onClick={() => onEdit(occ)}
                         className={`pressable pointer-events-auto absolute flex overflow-hidden rounded-lg text-left shadow-card ${
                           compact ? 'px-1.5' : 'px-2'
-                        } ${roomy ? 'flex-col py-1' : 'items-center gap-2'}`}
+                        } ${roomy ? 'flex-col py-1' : 'items-center gap-2'} ${accent ? 'bg-card text-ink' : ''}`}
                         style={{
                           top: (startMin / 60) * hourPx + 1,
                           height,
                           left: `calc(${(col / cols) * 100}% + 2px)`,
                           width: `calc(${100 / cols}% - 4px)`,
-                          ...stripedFill(occurrenceColors(occ, peopleById, calendarsById))
+                          ...(accent
+                            ? { borderLeft: `5px solid ${accent(occ)}` }
+                            : stripedFill(occurrenceColors(occ, peopleById, calendarsById)))
                         }}
                       >
                         {/* the title keeps its room; the time is what gets cut short */}
@@ -180,9 +204,17 @@ export function TimeGrid({
                         >
                           {formatTime(occ.start, timeFormat)} – {formatTime(occ.end, timeFormat)}
                           {occ.isRecurring && <RepeatIcon size={12} className="shrink-0 opacity-80" />}
+                          {occ.location && !locationLine && (
+                            <span data-event-location className="min-w-0 truncate font-normal">
+                              · {occ.location}
+                            </span>
+                          )}
                         </span>
-                        {roomy && occ.location && height >= roomyAt + 24 && (
-                          <span className={`min-w-0 truncate font-semibold opacity-90 ${compact ? 'text-xs' : 'text-sm'}`}>
+                        {locationLine && (
+                          <span
+                            data-event-location
+                            className={`max-w-full min-w-0 truncate font-normal opacity-90 ${compact ? 'text-xs' : 'text-sm'}`}
+                          >
                             {occ.location}
                           </span>
                         )}

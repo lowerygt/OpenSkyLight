@@ -1,212 +1,116 @@
-# OpenSkyLight
+# OpenSkyLight — family display fork
 
-An open-source, fully standalone family calendar display — a [Skylight Calendar](https://myskylight.com) alternative with no subscription, no cloud account, and no Home Assistant. One Electron app owns the whole touchscreen: calendar, family member color coding, Google sync, weather, chores, rewards, lists, meals, news, live cameras, and a photo screensaver.
+This is a fork of [lowerygt/OpenSkyLight](https://github.com/lowerygt/OpenSkyLight),
+an open-source, standalone family calendar display. For what the app does,
+how to install it, kiosk setup, Google Calendar sync, the companion app and
+development commands, see the
+[upstream README](https://github.com/lowerygt/OpenSkyLight#readme).
 
-## What it looks like
+This page lists only what this fork changes from the original.
 
-The customizable home screen — a big clock and a 3-day weather glance in the
-header, with drag-and-drop tiles for today's events, the week ahead, meals,
-chores progress, and star balances:
+## Day and week views on a time axis
 
-![Home screen](docs/screenshots/home.png)
+Day and Week now share a 24-hour time grid with an hour axis down the side.
 
-At sunset it switches itself to a warm dark palette (here with a live news tile
-swapped in):
+- Each event is as tall as it is long, so a 90-minute event looks longer than a
+  30-minute one.
+- Events that overlap sit side by side instead of on top of each other.
+- The grid shows about 14 hours at a time and scrolls to show the rest of the
+  day. When the view includes today, it opens with the hour before the current
+  one at the top, so the "now" line is in view. Late in the day it scrolls as
+  far as it can, which puts midnight at the bottom. Other days open at 6am.
+- All-day events, and events that last a day or longer, sit in a band above the
+  grid and stretch across every day they cover.
+- A red "now" line marks the current time on today.
+- An event's location shows in regular (not bold) text: on its own line when
+  the event is tall enough, otherwise after the time.
+- Pressing an empty spot on the grid starts a new event at that time, snapped to
+  15 minutes.
 
-![Home screen in dark mode](docs/screenshots/home-dark.png)
+In the **Day** view the grid has a column for each family member, like the
+Agenda view:
 
-| Week view with the meal strip | Touch-first event editor |
-| --- | --- |
-| ![Week view](docs/screenshots/week.png) | ![Event editor](docs/screenshots/editor.png) |
+- The person's picture or initials and name sit at the top of their column,
+  with their all-day events just below.
+- An event for several people appears in each of their columns.
+- Events that belong to no one go in a **Family** column, which only appears
+  when there are such events. Hiding a person with the header chips also hides
+  their column.
+- Since the column already shows whose events they are, events are plain cards
+  with a stripe of the person's color instead of being filled with it.
+- Pressing empty time in someone's column starts a new event already assigned
+  to that person.
 
-| Month view | Chore board with star rewards | Family lists |
-| --- | --- | --- |
-| ![Month view](docs/screenshots/month.png) | ![Chores](docs/screenshots/chores.png) | ![Lists](docs/screenshots/lists.png) |
+![Day view with a column per family member](docs/screenshots/fork-day.png)
 
-The phone companion app (pair by QR, served by the display itself — no cloud):
+![Week view with an hour axis and multi-day events in the band above](docs/screenshots/fork-week.png)
 
-| Lists on your phone | Chores on your phone |
-| --- | --- |
-| ![Companion lists](docs/screenshots/companion-lists.png) | ![Companion chores](docs/screenshots/companion-chores.png) |
+## Month view: events as colored bars that span days
 
-Every screenshot is generated from a clean install by `node scripts/shot-readme.mjs`,
-which seeds demo data through the app's real IPC layer — so they stay honest.
+- Each event is a full-width bar in the color of the person it belongs to. An
+  event for several people is striped in all of their colors, with the edges
+  blended together.
+- Multi-day events stretch across all the days they cover.
+- Event text is larger (14px).
+- Each event shows its title in bold, then (if it isn't all-day) its start
+  time, then "@ location" if it has one, both in regular text. For example:
+  "**Swim meet** 9am @ Aquatic Center". The bars above the Day and Week grids
+  show the location the same way.
+- When a day has more events than fit, it shows "+N more" instead of cutting
+  them off.
+- Tapping an event opens it.
 
-## Status
+![Month view with events spanning several days](docs/screenshots/fork-month.png)
 
-**All planned milestones (M0 – M6) complete**, plus auto-update and a customizable home screen:
+## Agenda view: a column for each family member
 
-- **Customizable Home screen** (the default view): a 12×6 tile dashboard you
-  arrange yourself — drag, resize, add, and remove tiles in a PIN-gated edit
-  mode with snap-to-grid ghosts. Eleven tile types: today's events, this-week
-  agenda, weather, chores progress, star balances, any list, today's meals,
-  clock, cycling photos, news headlines, live cameras, BirdNET-Go bird
-  detections (clock and weather
-  tiles are off by default — the header already shows both). Tapping a tile
-  jumps to its tab.
-- **Bird detections (BirdNET-Go)**: point a tile at your
-  [BirdNET-Go](https://github.com/tphakala/birdnet-go) instance on the LAN and
-  see the latest birds it heard — species, confidence, and a photo — refreshing
-  every ~20 seconds. Photos are proxied through the kiosk so the sandbox stays
-  intact; paste the dashboard URL and the app trims it to the right address.
-- **IP camera tiles (RTSP)**: add any camera's rtsp:// URL and watch it live on
-  the home screen (~1s latency). The bundled ffmpeg remuxes the camera's H.264
-  stream without transcoding (near-zero CPU) to a token-guarded localhost
-  WebSocket; camera URLs (which contain credentials) are encrypted with the OS
-  keystore (DPAPI on Windows, the system keyring on Linux) and never leave the
-  main process. Cameras must provide an H.264 stream (set the
-  camera substream to H.264 if tiles show "unavailable").
+The Agenda view shows a column for each family member instead of one list for
+everyone, with the person's picture or initials at the top.
 
-- Week / Day / Month / Agenda (List) views, touch-first with ≥48px targets
-- Family member profiles with per-person colors and filter chips
-- Local calendars with full event create/edit/delete from the screen
-- Recurring events (daily/weekly/monthly/yearly, weekday picker, end date) with
-  Google-style **this / this-and-following / all** edit and delete scopes
-- **Two-way Google Calendar sync**: loopback OAuth with PKCE (your own free
-  Google Cloud credentials), incremental pull with sync tokens (60s polling),
-  push of local edits with If-Match etags and last-writer-wins conflict
-  resolution, person assignments round-tripped via extended properties
-- **ICS feed subscriptions** (read-only, conditional GET, 30-minute refresh)
-- **Weather header** via Open-Meteo (no API key): current conditions plus the
-  next two days right in the header (on wide displays), tap for the full 5-day
-  forecast; city search and °F/°C in settings
-- **Parental PIN lock** (scrypt-hashed, enforced in the main process): settings,
-  calendar/people management, and sync configuration sit behind a 4–8 digit PIN
-- **Chores & routines**: per-child daily/weekly/one-time chores grouped into
-  morning/evening routines on a per-person chore board with big tap-to-check
-  circles; parents manage definitions behind the PIN
-- **Star rewards**: completed chores earn stars (append-only ledger, balance is
-  always the sum); kids redeem rewards from the board, parents approve pending
-  redemptions in settings
-- **Custom lists** (groceries, to-dos, anything): color-coded cards with
-  tap-to-check items, clear-done, shared by the whole family
-- **Phone companion app**: scan a QR code to pair, then edit lists, meals, and
-  chores from any phone on your Wi-Fi — served by the display itself, no cloud
-  (see "Companion app" below)
-- **Meal planning**: breakfast/lunch/dinner/snack per day, edited from a tap on
-  the meal strip in the Week and Day views
-- **Photo screensaver**: point it at a folder of family photos; after the
-  configured idle time it crossfades through them with a clock overlay (photos
-  are served through a sandbox-safe custom protocol, never direct file access)
-- **Sleep schedule**: the screen goes dark on a nightly window (overnight
-  ranges supported), the display power-save blocker is released so the OS can
-  power the panel down, and a tap wakes it for five minutes
-- Launch-on-startup toggle, single-instance lock, crash auto-relaunch
-- Built-in on-screen keyboard (no reliance on the Windows touch keyboard)
-- Warm "paper planner" visual design (Fraunces + Nunito, linen + ember palette)
-- **Dark mode that follows the sun**: by default the display switches to a warm
-  dark palette at sunset and back at sunrise — sun times computed locally from
-  your weather location (no network), falling back to 7pm–7am without one.
-  Settings → General → Appearance also offers always-Light / always-Dark.
+- An event for several people appears in each of their columns, in that
+  person's color.
+- Events that belong to no one go in a **Family** column, which only appears
+  when there are such events.
+- Hiding a person with the header chips also hides their column.
+- All-day events look like every other event card and say "All day" where the
+  time would be, instead of being filled with the person's color.
 
-### Companion app (phones)
+![Agenda view with a column per family member](docs/screenshots/fork-agenda.png)
 
-Phones on your home Wi-Fi can edit **lists, meals, and chores** (and see a
-read-only week agenda) without walking to the display:
+## Giving and taking stars by hand
 
-1. On the display: Settings → General → **Companion app** → enable
-2. Tap **Pair a phone** and scan the QR code with the phone's camera
-3. On the phone, use the browser's **Add to Home Screen** — it installs like an
-   app with its own icon
+The Chores tab in Settings is now called **Stars**. It shows each person's star
+balance with **+ Star** and **− Star** buttons, so a parent can hand out a bonus
+star or take one back without a chore. A balance never goes below zero. These
+changes are parent-only (behind the PIN) and are recorded in the star ledger as
+manual adjustments.
 
-How it works and what to know:
+![Settings, Stars tab with per-person balances and +/- buttons](docs/screenshots/fork-stars.png)
 
-- The display itself serves the app on your network (default port 8420) — no
-  cloud, no accounts; everything stays in your house. Each QR scan pairs one
-  device; **Unpair all devices** in settings revokes every phone at once.
-- Pairing lives behind the parental PIN, and a paired phone gets parent-level
-  editing of lists/meals/chores only — it can never reach settings, sync
-  credentials, or cameras.
-- If a phone can't connect, allow OpenSkyLight through **Windows Firewall**
-  (Private networks) on the kiosk machine, or on Linux run
-  `sudo ufw allow 8420/tcp`.
-- Away-from-home access: run [Tailscale](https://tailscale.com) on the kiosk
-  and your phone and it works from anywhere, unchanged. (Traffic on your LAN is
-  plain HTTP — fine for a home network, which is the threat model here.)
+## Family member pictures
 
-### Connecting Google Calendar
+Each family member can have a picture (JPG or PNG), picked in Settings → Family.
+The picture is cropped to a square and saved at 256px inside the app's data
+folder. Wherever the app shows people, it shows the picture with a thin ring in
+that person's color. People without a picture keep their initials, as before.
 
-1. Create a free Google Cloud project, enable the **Google Calendar API**
-2. Configure an OAuth consent screen (External, add yourself as a test user)
-3. Create an OAuth client of type **Desktop app**
-4. In the app: Settings → Calendars → paste the client ID + secret → Save & connect
-5. Sign in via the browser window that opens, then choose which calendars to sync
+## Smaller changes
 
-### Ideas for later
+- The default screen can now be **Month**, as well as Home or Week.
+- Times are written without a space before am/pm ("9:30am" instead of
+  "9:30 am") everywhere they appear.
+- The General tab in Settings uses the full width of the sheet.
+- The chore dialog is wider so all of the routine options fit.
 
-Recipe storage, drag-to-reorder lists, portrait-layout pass, hard panel
-power-off via the Win32 API, AI imports (Magic Import-style), companion
-mobile/web access.
+## Fixes
 
-## Releases and auto-update
+- Changing an event's location (or how it repeats) now shows up straight away
+  when you reopen the event. Before, the editor could show the old value for
+  up to 30 seconds after saving.
 
-Installed apps check GitHub Releases every 6 hours (and shortly after boot).
-Updates download in the background, show a "Restart now" pill on the display,
-and install themselves silently at 03:30 if nobody taps it.
+## Screenshots
 
-To ship a release:
-
-```bash
-npm version patch        # or minor/major — bumps package.json and creates the tag
-git push --follow-tags
-```
-
-The `Release` GitHub Action builds the installer on a Windows runner, runs the
-test suite, and publishes the release; every kiosk picks it up automatically.
-
-## Kiosk setup (Windows)
-
-1. `npm run dist`, then run the installer from `dist/` on the kiosk machine
-2. In the app: Settings → General → enable **Launch on startup**
-3. Windows Settings: set power options so the OS never sleeps (the app manages
-   display dimming through its own sleep schedule), enable auto-login
-4. The installed app runs fullscreen kiosk by default; launch with
-   `OpenSkyLight.exe --windowed` if you ever need a window
-
-## Kiosk setup (Linux)
-
-Tested on Linux Mint 22 (Ubuntu 24.04 base) on an X11 session.
-
-1. `npm run dist -- --publish never`, then on the kiosk:
-   `sudo apt install ./dist/openskylight_<version>_amd64.deb`
-2. In the app: Settings → General → enable **Launch on startup** (writes
-   `~/.config/autostart/openskylight.desktop`)
-3. In the desktop settings: enable auto-login, and turn off the desktop's own
-   screensaver, screen lock, and suspend (including on lid close)
-4. Panel power-off during the sleep schedule uses `xset dpms` (package
-   `x11-xserver-utils`, usually preinstalled). On Wayland, or without `xset`,
-   the app falls back to a black screen
-5. Optional: `sudo apt install fonts-noto-color-emoji` for emoji, and
-   `sudo ufw allow 8420/tcp` if the firewall is on (for the companion app)
-6. Without a system keyring (gnome-keyring or KWallet), Google sign-ins and
-   camera URLs are stored unencrypted in `~/.config/openskylight`; Settings
-   shows a warning when that is the case
-7. The installed app runs fullscreen kiosk by default; launch with
-   `openskylight --windowed` if you ever need a window
-
-## Development
-
-```bash
-npm install        # also rebuilds better-sqlite3 for Electron
-npm run dev        # windowed dev mode with hot reload
-npm run dev -- --kiosk   # fullscreen kiosk in dev
-npm run dev:companion    # companion web app with hot reload (proxies /api to a running kiosk)
-npm test           # unit tests (run inside Electron's Node for the native module)
-npm run typecheck
-node scripts/e2e-smoke.mjs   # launches the built app and creates an event end-to-end
-npm run dist       # NSIS installer + portable exe (Windows), .deb (Linux)
-```
-
-Production builds run fullscreen kiosk by default; pass `--windowed` to opt out.
-Data lives in SQLite at `%APPDATA%/openskylight/openskylight.db` on Windows and
-`~/.config/openskylight/openskylight.db` on Linux.
-
-## Architecture
-
-- **Electron + React 19 + TypeScript**, bundled with electron-vite
-- **SQLite (better-sqlite3 + Drizzle)** in the main process is the single source of truth
-- Renderer is fully sandboxed; all access goes through a **typed IPC contract**
-  (`src/shared/ipc/contract.ts`) with zod validation at the main-process boundary
-- Recurrence is stored as RRULE masters + exception rows and expanded at query
-  time in `src/shared/recurrence/expand.ts` (rrule + Luxon, DST-safe, heavily unit-tested)
-- State: TanStack Query over IPC + Zustand for view state
+The screenshots on this page are generated by `node scripts/shot-fork.mjs`
+after a build (`npx electron-vite build`). The script starts the app with
+empty data, adds a demo family and events through the app's IPC layer, and
+saves the images to `docs/screenshots/fork-*.png`.

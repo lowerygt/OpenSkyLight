@@ -127,6 +127,7 @@ export function MonthView() {
                     calendarsById={calendarsById}
                     onTap={openEdit}
                     inset={6}
+                    showStartTime
                     className="rounded-md py-0.5 text-sm"
                   />
                 ))}
