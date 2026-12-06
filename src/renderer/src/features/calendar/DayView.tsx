@@ -1,12 +1,12 @@
 import { useState } from 'react'
+import { DateTime } from 'luxon'
+import { inAllDayBand } from '@shared/calendarLayout'
 import { useSettings } from '../../api/hooks'
 import { useUi, ZONE } from '../../stores/uiStore'
-import { occurrenceColor } from '../../lib/colors'
-import { EventCard } from './EventCard'
+import { occurrenceColors, stripedFill } from '../../lib/colors'
+import { RepeatIcon } from '../../components/icons'
 import { useCalendarData, useViewRange } from './useCalendarData'
-import { DateTime } from 'luxon'
-import { BigButton } from '../../components/ui'
-import { PlusIcon } from '../../components/icons'
+import { TimeGrid } from './TimeGrid'
 import { MealsDialog, MealStrip, useMealsForRange } from '../meals/Meals'
 
 export function DayView() {
@@ -17,20 +17,18 @@ export function DayView() {
   const openCreate = useUi((s) => s.openCreate)
   const openEdit = useUi((s) => s.openEdit)
   const timeFormat = settings?.timeFormat ?? '12h'
-  const occurrences = byDay.get(focusedDate) ?? []
+  const allDay = (byDay.get(focusedDate) ?? []).filter(inAllDayBand)
   const day = DateTime.fromISO(focusedDate, { zone: ZONE })
   const mealsByDay = useMealsForRange(range)
   const [mealDate, setMealDate] = useState<string | null>(null)
 
   return (
-    <div className="mx-auto h-full w-full max-w-3xl overflow-y-auto px-6 pb-28">
-      <div className="animate-rise mb-4 flex items-end justify-between">
-        <div>
-          <div className="font-display text-5xl">{day.toFormat('cccc')}</div>
-          <div className="mt-1 text-xl font-bold text-ink-soft">{day.toFormat('LLLL d, yyyy')}</div>
-        </div>
+    <div className="mx-auto flex h-full w-full max-w-5xl flex-col px-6 pb-6">
+      <div className="animate-rise mb-3">
+        <div className="font-display text-5xl">{day.toFormat('cccc')}</div>
+        <div className="mt-1 text-xl font-bold text-ink-soft">{day.toFormat('LLLL d, yyyy')}</div>
       </div>
-      <div className="animate-rise mb-4">
+      <div className="animate-rise mb-3">
         <MealStrip date={focusedDate} meals={mealsByDay.get(focusedDate) ?? []} onOpen={setMealDate} compact={false} />
       </div>
       <MealsDialog
@@ -38,30 +36,37 @@ export function DayView() {
         meals={mealDate ? (mealsByDay.get(mealDate) ?? []) : []}
         onClose={() => setMealDate(null)}
       />
-      <div className="flex flex-col gap-3">
-        {occurrences.map((occ, i) => (
-          <div key={occ.key} className="animate-rise" style={{ animationDelay: `${i * 40}ms` }}>
-            <EventCard
-              occ={occ}
-              color={occurrenceColor(occ, peopleById, calendarsById)}
-              timeFormat={timeFormat}
-              peopleById={peopleById}
-              onTap={() => openEdit(occ)}
-              size="lg"
-            />
+
+      {allDay.length > 0 && (
+        <div className="animate-rise mb-3 flex items-start gap-2">
+          <span className="w-14 shrink-0 pt-3 text-right text-xs font-extrabold uppercase text-ink-faint">All day</span>
+          <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+            {allDay.map((occ) => (
+              <button
+                key={occ.key}
+                type="button"
+                data-day-event
+                onClick={() => openEdit(occ)}
+                className="pressable flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-xl px-4 text-lg font-bold shadow-card"
+                style={stripedFill(occurrenceColors(occ, peopleById, calendarsById))}
+              >
+                <span className="truncate">{occ.title}</span>
+                {occ.isRecurring && <RepeatIcon size={14} className="shrink-0 opacity-70" />}
+              </button>
+            ))}
           </div>
-        ))}
-        {occurrences.length === 0 && (
-          <div className="animate-rise mt-16 flex flex-col items-center gap-5 text-center">
-            <div className="font-display text-3xl text-ink-faint">A clear day</div>
-            <BigButton onClick={() => openCreate(focusedDate)}>
-              <span className="flex items-center gap-2">
-                <PlusIcon size={20} /> Add something
-              </span>
-            </BigButton>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      <TimeGrid
+        days={[focusedDate]}
+        byDay={byDay}
+        peopleById={peopleById}
+        calendarsById={calendarsById}
+        timeFormat={timeFormat}
+        onCreate={openCreate}
+        onEdit={openEdit}
+      />
     </div>
   )
 }

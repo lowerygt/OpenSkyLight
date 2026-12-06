@@ -90,4 +90,30 @@ describe('chores + rewards', () => {
     rewards.grant(redemption.id)
     expect(rewards.pendingRedemptions()).toHaveLength(0)
   })
+
+  it('manually added stars count toward the balance and can be spent', () => {
+    expect(chores.adjustStars('kid1', 1)).toEqual({ balance: 1 })
+    expect(chores.adjustStars('kid1', 2)).toEqual({ balance: 3 })
+    expect(chores.balances()).toEqual([{ personId: 'kid1', balance: 3 }])
+    const reward = rewards.create({ title: 'Sticker', costStars: 3 })
+    rewards.redeem(reward.id, 'kid1')
+    expect(chores.balanceOf('kid1')).toBe(0)
+  })
+
+  it('refuses manual stars for unknown or removed people', () => {
+    expect(() => chores.adjustStars('nobody', 1)).toThrow()
+    handle.sqlite.prepare("UPDATE people SET deleted_at = '2026-02-01T00:00:00Z' WHERE id = 'kid1'").run()
+    expect(() => chores.adjustStars('kid1', 1)).toThrow()
+    expect(chores.balanceOf('kid1')).toBe(0)
+  })
+
+  it('manual removals subtract stars but never go below zero', () => {
+    chores.adjustStars('kid1', 3)
+    expect(chores.adjustStars('kid1', -1)).toEqual({ balance: 2 })
+    expect(() => chores.adjustStars('kid1', -3)).toThrow(/Only 2 stars/)
+    expect(chores.adjustStars('kid1', -2)).toEqual({ balance: 0 })
+    expect(() => chores.adjustStars('kid1', -1)).toThrow(/Only 0 stars/)
+    expect(() => chores.adjustStars('kid1', 0)).toThrow()
+    expect(chores.balanceOf('kid1')).toBe(0)
+  })
 })

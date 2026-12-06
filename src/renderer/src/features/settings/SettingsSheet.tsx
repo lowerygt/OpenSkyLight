@@ -6,6 +6,7 @@ import {
   useAppInfo,
   useAuthMutations,
   useAuthStatus,
+  useBalances,
   useCalendarMutations,
   useCalendars,
   useCompanionMutations,
@@ -16,6 +17,7 @@ import {
   useRedemptions,
   useRewardMutations,
   useRewards,
+  useStarMutations,
   useGoogleMutations,
   useGoogleStatus,
   useIcsMutations,
@@ -34,10 +36,11 @@ import { useUi } from '../../stores/uiStore'
 import { BigButton, Dialog, FieldLabel, SegmentedControl, Sheet, Toggle } from '../../components/ui'
 import { OskInput } from '../../components/Osk'
 import { PlusIcon } from '../../components/icons'
-import { initials, textOn } from '../../lib/format'
+import { textOn } from '../../lib/format'
+import { PersonAvatar } from '../../components/PersonAvatar'
 import QRCode from 'qrcode'
 
-type Tab = 'family' | 'calendars' | 'chores' | 'general'
+type Tab = 'family' | 'calendars' | 'stars' | 'general'
 
 export function SettingsSheet() {
   const open = useUi((s) => s.settingsOpen)
@@ -88,14 +91,14 @@ export function SettingsSheet() {
           options={[
             { value: 'family', label: 'Family' },
             { value: 'calendars', label: 'Calendars' },
-            { value: 'chores', label: 'Chores' },
+            { value: 'stars', label: 'Stars' },
             { value: 'general', label: 'General' }
           ]}
         />
       </div>
       {tab === 'family' && <FamilyTab />}
       {tab === 'calendars' && <CalendarsTab />}
-      {tab === 'chores' && <ChoresTab />}
+      {tab === 'stars' && <StarsTab />}
       {tab === 'general' && <GeneralTab />}
     </Sheet>
   )
@@ -124,24 +127,41 @@ function FamilyTab() {
   const [name, setName] = useState('')
   const [color, setColor] = useState<string>(PERSON_COLORS[0])
   const [role, setRole] = useState<PersonRole>('child')
+  // the picture: avatar undefined = leave as is, null = remove, string = newly picked (staged) file
+  const [photo, setPhoto] = useState<{ avatar?: string | null; url: string | null }>({ url: null })
+  const [photoError, setPhotoError] = useState<string | null>(null)
 
   const openEditor = (p: PersonDto | 'new'): void => {
     setEditing(p)
+    setPhotoError(null)
     if (p === 'new') {
       setName('')
       setColor(PERSON_COLORS[people.length % PERSON_COLORS.length])
       setRole('child')
+      setPhoto({ url: null })
     } else {
       setName(p.name)
       setColor(p.color)
       setRole(p.role)
+      setPhoto({ url: p.avatarUrl })
+    }
+  }
+
+  const choosePhoto = async (): Promise<void> => {
+    setPhotoError(null)
+    try {
+      const picked = await ipcInvoke('people:pickAvatar', undefined)
+      if (picked.avatar) setPhoto({ avatar: picked.avatar, url: picked.url })
+    } catch (err) {
+      setPhotoError(err instanceof Error ? err.message : "Couldn't use that picture")
     }
   }
 
   const save = (): void => {
     if (!name.trim()) return
-    if (editing === 'new') mutations.create.mutate({ name: name.trim(), color, role })
-    else if (editing) mutations.update.mutate({ id: editing.id, name: name.trim(), color, role })
+    const fields = { name: name.trim(), color, role, ...(photo.avatar !== undefined && { avatar: photo.avatar }) }
+    if (editing === 'new') mutations.create.mutate(fields)
+    else if (editing) mutations.update.mutate({ id: editing.id, ...fields })
     setEditing(null)
   }
 
@@ -154,12 +174,7 @@ function FamilyTab() {
           onClick={() => openEditor(p)}
           className="pressable flex items-center gap-4 rounded-2xl bg-paper-deep/50 p-3 text-left hover:bg-paper-deep"
         >
-          <span
-            className="flex h-14 w-14 items-center justify-center rounded-full text-lg font-extrabold"
-            style={{ backgroundColor: p.color, color: textOn(p.color) }}
-          >
-            {initials(p.name)}
-          </span>
+          <PersonAvatar person={p} className="h-14 w-14 text-lg" />
           <span className="flex-1">
             <span className="block text-xl font-bold">{p.name}</span>
             <span className="block text-sm font-bold text-ink-faint capitalize">{p.role}</span>
@@ -181,6 +196,21 @@ function FamilyTab() {
           <div>
             <FieldLabel>Name</FieldLabel>
             <OskInput value={name} onChange={setName} placeholder="Name" autoFocus={editing === 'new'} />
+          </div>
+          <div>
+            <FieldLabel>Picture</FieldLabel>
+            <div className="flex items-center gap-4">
+              <PersonAvatar person={{ name: name || '?', color, avatarUrl: photo.url }} className="h-16 w-16 text-xl" />
+              <BigButton variant="ghost" onClick={() => void choosePhoto()}>
+                {photo.url ? 'Change picture' : 'Choose picture'}
+              </BigButton>
+              {photo.url && (
+                <BigButton variant="danger" onClick={() => setPhoto({ avatar: null, url: null })}>
+                  Remove picture
+                </BigButton>
+              )}
+            </div>
+            {photoError && <p className="mt-2 text-sm font-bold text-ember-deep">{photoError}</p>}
           </div>
           <div>
             <FieldLabel>Color</FieldLabel>
@@ -532,11 +562,14 @@ function scheduleOf(recurrence: RecurrenceInput | null): ScheduleKind {
   return recurrence.freq === 'weekly' ? 'weekly' : 'daily'
 }
 
-function ChoresTab() {
+function StarsTab() {
   const { data: people = [] } = usePeople()
   const { data: chores = [] } = useChores()
   const { data: rewards = [] } = useRewards()
   const { data: redemptions = [] } = useRedemptions()
+  const { data: balances = [] } = useBalances()
+  const starMutations = useStarMutations()
+  const balanceByPerson = new Map(balances.map((b) => [b.personId, b.balance]))
   const choreMutations = useChoreMutations()
   const rewardMutations = useRewardMutations()
   const peopleById = new Map(people.map((p) => [p.id, p]))
@@ -619,6 +652,37 @@ function ChoresTab() {
       )}
 
       <div>
+        <FieldLabel>Star balances</FieldLabel>
+        <div className="flex flex-col gap-2">
+          {people.map((p) => {
+            const balance = balanceByPerson.get(p.id) ?? 0
+            return (
+              <div key={p.id} className="flex items-center gap-4 rounded-2xl bg-paper-deep/50 p-3">
+                <PersonAvatar person={p} className="h-12 w-12 text-base" />
+                <span className="min-w-0 flex-1 truncate text-lg font-bold">{p.name}</span>
+                <span className="text-lg font-extrabold text-ember-deep tabular-nums">★ {balance}</span>
+                <BigButton
+                  variant="ghost"
+                  disabled={balance <= 0}
+                  onClick={() => starMutations.adjust.mutate({ personId: p.id, delta: -1 })}
+                >
+                  − Star
+                </BigButton>
+                <BigButton onClick={() => starMutations.adjust.mutate({ personId: p.id, delta: 1 })}>
+                  <span className="flex items-center justify-center gap-1">
+                    <PlusIcon size={18} /> Star
+                  </span>
+                </BigButton>
+              </div>
+            )
+          })}
+          {people.length === 0 && (
+            <p className="text-sm font-semibold text-ink-faint">Add family members first to give them stars.</p>
+          )}
+        </div>
+      </div>
+
+      <div>
         <FieldLabel>Chores & routines</FieldLabel>
         <div className="flex flex-col gap-2">
           {chores.map((c) => {
@@ -690,6 +754,7 @@ function ChoresTab() {
         open={editingChore !== null}
         onClose={() => setEditingChore(null)}
         title={editingChore === 'new' ? 'Add chore' : 'Edit chore'}
+        wide
       >
         <div className="flex flex-col gap-4">
           <div>
@@ -1167,7 +1232,7 @@ function GeneralTab() {
   const mutation = useSettingsMutation()
   if (!settings) return null
   return (
-    <div className="flex max-w-xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div>
         <FieldLabel>Appearance</FieldLabel>
         <SegmentedControl
@@ -1195,11 +1260,14 @@ function GeneralTab() {
       <div>
         <FieldLabel>Default screen</FieldLabel>
         <SegmentedControl
-          value={settings.defaultView === 'home' ? 'home' : 'week'}
+          value={
+            settings.defaultView === 'home' || settings.defaultView === 'month' ? settings.defaultView : 'week'
+          }
           onChange={(defaultView) => mutation.mutate({ defaultView })}
           options={[
             { value: 'home', label: 'Home' },
-            { value: 'week', label: 'Week' }
+            { value: 'week', label: 'Week' },
+            { value: 'month', label: 'Month' }
           ]}
         />
       </div>

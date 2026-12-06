@@ -1,4 +1,7 @@
 import type { CalendarDto, OccurrenceDto, PersonDto } from '@shared/types'
+import { FALLBACK_COLOR } from '@shared/eventColors'
+
+export { occurrenceColors, stripedFill, textOn, visibleWithFilters } from '@shared/eventColors'
 
 /** Primary display color for an occurrence: first assigned person's color, else its calendar's. */
 export function occurrenceColor(
@@ -10,10 +13,6 @@ export function occurrenceColor(
     const person = peopleById.get(pid)
     if (person) return person.color
   }
-  return calendarsById.get(occ.calendarId)?.color ?? '#8a8378'
+  return calendarsById.get(occ.calendarId)?.color ?? FALLBACK_COLOR
 }
 
-export function visibleWithFilters(occ: OccurrenceDto, hiddenPeople: string[]): boolean {
-  if (occ.personIds.length === 0) return true
-  return occ.personIds.some((id) => !hiddenPeople.includes(id))
-}

@@ -5,6 +5,7 @@ import type { CalendarDto, OccurrenceDto, PersonDto } from '@shared/types'
 import { useCalendars, useOccurrences, usePeople, useSettings } from '../../api/hooks'
 import { useUi, ZONE } from '../../stores/uiStore'
 import { visibleWithFilters } from '../../lib/colors'
+import { occurrenceDays } from '@shared/calendarLayout'
 
 export function useWeekStartsOn(): 0 | 1 {
   const { data: settings } = useSettings()
@@ -50,11 +51,9 @@ export function useCalendarData(range: DateRange): CalendarData {
 
     const byDay = new Map<string, OccurrenceDto[]>()
     for (const occ of visible) {
-      const start = DateTime.fromISO(occ.start, { zone: 'utc' }).setZone(ZONE)
-      let endDay = DateTime.fromISO(occ.end, { zone: 'utc' }).setZone(ZONE)
-      if (endDay > start) endDay = endDay.minus({ milliseconds: 1 })
-      let cursor = start.startOf('day')
-      const last = endDay.startOf('day')
+      const { first, last: lastIso } = occurrenceDays(occ, ZONE)
+      let cursor = DateTime.fromISO(first, { zone: ZONE })
+      const last = DateTime.fromISO(lastIso, { zone: ZONE })
       while (cursor <= last) {
         const key = cursor.toISODate()!
         const arr = byDay.get(key) ?? []

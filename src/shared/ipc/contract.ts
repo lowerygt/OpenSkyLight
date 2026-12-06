@@ -45,6 +45,8 @@ export type IpcContract = {
   'people:create': { req: PersonCreateInput; res: PersonDto }
   'people:update': { req: PersonUpdateInput; res: PersonDto }
   'people:delete': { req: { id: string }; res: void }
+  /** Parent-only: opens a file picker; returns a staged avatar to pass to people:create/update. */
+  'people:pickAvatar': { req: void; res: { avatar: string | null; url: string | null } }
 
   'calendars:list': { req: void; res: CalendarDto[] }
   'calendars:create': { req: CalendarCreateInput; res: CalendarDto }
@@ -96,6 +98,8 @@ export type IpcContract = {
   'chores:uncomplete': { req: { choreId: string; date: string }; res: { balance: number } }
 
   'stars:balances': { req: void; res: StarBalanceDto[] }
+  /** Parent-only: add (delta > 0) or remove (delta < 0) stars outside of any chore. */
+  'stars:adjust': { req: { personId: string; delta: number }; res: { balance: number } }
 
   'lists:getAll': { req: void; res: ListDto[] }
   'lists:create': { req: { name: string; color: string; kind: ListKind }; res: ListDto }

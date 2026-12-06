@@ -175,6 +175,15 @@ export function useBalances() {
   return useQuery({ queryKey: ['balances'], queryFn: () => ipcInvoke('stars:balances', undefined) })
 }
 
+export function useStarMutations() {
+  return {
+    adjust: useInvalidatingMutation(
+      (input: { personId: string; delta: number }) => ipcInvoke('stars:adjust', input),
+      [['balances']]
+    )
+  }
+}
+
 export function useChoreMutations() {
   const defKeys = [['chores'], ['choresDay']]
   const checkKeys = [['choresDay'], ['balances']]

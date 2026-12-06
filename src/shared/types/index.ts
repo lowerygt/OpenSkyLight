@@ -6,12 +6,16 @@ export interface PersonDto {
   color: string
   role: PersonRole
   sortOrder: number
+  /** osl-avatar:// URL of the person's picture, or null to show initials */
+  avatarUrl: string | null
 }
 
 export interface PersonCreateInput {
   name: string
   color: string
   role: PersonRole
+  /** staged file name from people:pickAvatar */
+  avatar?: string | null
 }
 
 export interface PersonUpdateInput {
@@ -20,6 +24,8 @@ export interface PersonUpdateInput {
   color?: string
   role?: PersonRole
   sortOrder?: number
+  /** staged file name from people:pickAvatar; null removes the picture */
+  avatar?: string | null
 }
 
 export type CalendarProvider = 'local' | 'google' | 'ics'
