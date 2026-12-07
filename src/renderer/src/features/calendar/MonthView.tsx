@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { DateTime } from 'luxon'
 import { eachDay } from '@shared/dates'
 import { useUi, ZONE } from '../../stores/uiStore'
@@ -15,23 +15,29 @@ const GAP_PX = 4
 const HEADER_PX = 42
 
 /**
- * How many event rows fit in a day cell. Every cell in the 6-row grid is the
+ * How many event rows fit in a day cell. Every cell in the grid (4–6 rows) is the
  * same size, so one measured cell answers for all of them; it updates when the
- * window (or kiosk screen) changes size.
+ * window (or kiosk screen) changes size or the grid gains/loses a row.
+ *
+ * Cells are keyed by date, so changing months swaps in a new first cell: the
+ * callback ref follows that swap and re-observes the new element. (An observer
+ * left on the old, detached cell would read 0 height and pin capacity at 1.)
  */
 function usePillCapacity() {
-  const ref = useRef<HTMLSpanElement>(null)
+  const [el, setEl] = useState<HTMLSpanElement | null>(null)
   const [capacity, setCapacity] = useState(3)
   useEffect(() => {
-    const el = ref.current
     if (!el) return
-    const measure = (): void => setCapacity(Math.max(1, Math.floor((el.clientHeight + GAP_PX) / (PILL_PX + GAP_PX))))
+    const measure = (): void => {
+      if (!el.isConnected) return
+      setCapacity(Math.max(1, Math.floor((el.clientHeight + GAP_PX) / (PILL_PX + GAP_PX))))
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
-  }, [])
-  return { ref, capacity }
+  }, [el])
+  return { ref: setEl, capacity }
 }
 
 export function MonthView() {

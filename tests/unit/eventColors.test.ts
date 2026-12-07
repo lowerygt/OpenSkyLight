@@ -26,15 +26,15 @@ describe('event colors', () => {
     expect(stripedFill(['#3E63DD'])).toEqual({ background: '#3E63DD', color: textOn('#3E63DD') })
   })
 
-  it('two colors: solid stripes that blend across the middle', () => {
+  it('two colors: hard-edged halves', () => {
     expect(stripedFill(['#E5484D', '#3E63DD']).background).toBe(
-      'linear-gradient(90deg, #E5484D 0%, #E5484D 37.5%, #3E63DD 62.5%, #3E63DD 100%)'
+      'linear-gradient(90deg, #E5484D 0%, #E5484D 50%, #3E63DD 50%, #3E63DD 100%)'
     )
   })
 
-  it('three colors: equal stripes, each blending into the next', () => {
+  it('three colors: equal hard-edged stripes', () => {
     expect(stripedFill(['#E5484D', '#3E63DD', '#12A594']).background).toBe(
-      'linear-gradient(90deg, #E5484D 0%, #E5484D 25%, #3E63DD 41.67%, #3E63DD 58.33%, #12A594 75%, #12A594 100%)'
+      'linear-gradient(90deg, #E5484D 0%, #E5484D 33.33%, #3E63DD 33.33%, #3E63DD 66.67%, #12A594 66.67%, #12A594 100%)'
     )
   })
 

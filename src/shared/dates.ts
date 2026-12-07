@@ -38,12 +38,17 @@ export function dayRange(dateIso: string, zone: string): DateRange {
   return { start: isoUtc(d), end: isoUtc(d.plus({ days: 1 })) }
 }
 
-/** Full grid for a month view: starts on the week boundary at/before the 1st, 6 weeks long. */
+/**
+ * Grid for a month view: starts on the week boundary at/before the 1st and runs
+ * only as many whole weeks as the month needs (4–6), so no row is wasted.
+ */
 export function monthGridRange(dateIso: string, zone: string, weekStartsOn: 0 | 1): DateRange {
   const first = DateTime.fromISO(dateIso, { zone }).startOf('month')
   const { start } = weekRange(first.toISODate()!, zone, weekStartsOn)
   const gridStart = DateTime.fromISO(start, { zone: 'utc' }).setZone(zone)
-  return { start: isoUtc(gridStart), end: isoUtc(gridStart.plus({ weeks: 6 })) }
+  // calendar days from the grid's start through the month's last day (round: DST days aren't 24h)
+  const span = Math.round(first.plus({ months: 1 }).diff(gridStart, 'days').days)
+  return { start: isoUtc(gridStart), end: isoUtc(gridStart.plus({ weeks: Math.ceil(span / 7) })) }
 }
 
 export function agendaRange(dateIso: string, zone: string, days = 14): DateRange {

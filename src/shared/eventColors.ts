@@ -28,12 +28,9 @@ export function occurrenceColors(
   return colors.length > 0 ? colors : [calendarsById.get(occ.calendarId)?.color ?? FALLBACK_COLOR]
 }
 
-/** Share of each stripe given to blending into its neighbor (the rest is solid). */
-const BLEND = 0.5
-
 /**
- * Fill for an event pill: one color is solid; several become side-by-side
- * stripes, each solid in its middle and blending smoothly into the next.
+ * Fill for an event pill: one color is solid; several become equal,
+ * hard-edged side-by-side stripes.
  * Text is ink or white per textOn; when the colors disagree, white with a
  * soft shadow stays readable across all of them.
  */
@@ -44,13 +41,8 @@ export function stripedFill(colors: string[]): { background: string; color: stri
   if (colors.length === 1) return { background: colors[0], ...text }
 
   const n = colors.length
-  const half = BLEND / n / 2
   const pct = (x: number): string => `${+(x * 100).toFixed(2)}%`
-  const stops = colors.flatMap((c, i) => {
-    const from = i === 0 ? 0 : i / n + half
-    const to = i === n - 1 ? 1 : (i + 1) / n - half
-    return [`${c} ${pct(from)}`, `${c} ${pct(to)}`]
-  })
+  const stops = colors.flatMap((c, i) => [`${c} ${pct(i / n)}`, `${c} ${pct((i + 1) / n)}`])
   return { background: `linear-gradient(90deg, ${stops.join(', ')})`, ...text }
 }
 
