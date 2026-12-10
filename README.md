@@ -150,7 +150,7 @@ npm run start:server          # = node out/server/index.js
 
 Then on the display device, open `http://<server-ip>:8080/` (add it to the
 home screen / run the browser in kiosk mode — see
-[openskylight-linux](https://github.com/cyber-nexus-75/openskylight-linux)
+[openerskylight](https://github.com/cyber-nexus-75/openerskylight)
 for a Surface setup script that does exactly this).
 
 Configuration (environment variables):
